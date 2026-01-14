@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>櫻的季節 - 完美結局敘事V16</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;500;700&family=Zhi+Mang+Xing&display=swap');
+
+        :root {
+            --primary-pink: #ffb7c5;
+            --secondary-blue: #a2d2ff;
+            --box-bg: rgba(20, 20, 30, 0.9);
+        }
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #000;
+            margin: 0;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background-size: cover;
+            background-position: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            transition: background-image 1s ease-in-out;
+        }
+
+        /* 數值 HUD */
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 50;
+            display: flex;
+            gap: 15px;
+            transition: opacity 0.8s;
+        }
+
+        .stat-badge {
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(5px);
+            color: #fff;
+            padding: 8px 18px;
+            border-radius: 25px;
+            border: 1px solid var(--primary-pink);
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            transition: transform 0.3s;
+        }
+        
+        .stat-badge.talent { border-color: var(--secondary-blue); }
+        .stat-badge.pulse { animation: pulse-pink 0.5s 2; }
+        
+        @keyframes pulse-pink {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 183, 197, 0.7); }
+            50% { transform: scale(1.1); box-shadow: 0 0 20px 10px rgba(255, 183, 197, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 183, 197, 0); }
+        }
+
+        /* 角色立繪 */
+        #sprite-layer {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 85%;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            pointer-events: none;
+            z-index: 2;
+            transition: opacity 0.5s;
+        }
+
+        .sprite-slot { width: 33%; height: 100%; display: flex; justify-content: center; align-items: flex-end; }
+        .sprite-content { height: 100%; transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); opacity: 0; transform: translateY(60px); filter: drop-shadow(0 0 15px rgba(0,0,0,0.5)); }
+        .sprite-content.active { opacity: 1; transform: translateY(0); }
+        .sprite-content.talking { transform: scale(1.08) translateY(-10px); filter: drop-shadow(0 0 25px var(--primary-pink)); }
+
+        /* 震動動畫 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+        .shake { animation: shake 0.2s ease-in-out 2; }
+
+        /* 對話框 UI */
+        #ui-layer { position: relative; width: 100%; padding: 20px; z-index: 100; transition: opacity 0.8s; }
+        
+        #message-box {
+            width: 95%; max-width: 950px; margin: 0 auto; min-height: 170px;
+            background: var(--box-bg); border: 2px solid var(--primary-pink); border-radius: 20px;
+            padding: 30px 45px; color: #fff; cursor: pointer; position: relative;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+            backdrop-filter: blur(5px);
+        }
+
+        #name-tag {
+            position: absolute; top: -25px; left: 30px;
+            background: linear-gradient(90deg, #ff8da1, #ff6b81); color: white; padding: 5px 30px;
+            border-radius: 8px; font-weight: bold; font-size: 1.1rem;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+
+        #text-content { font-size: 1.3rem; line-height: 1.8; letter-spacing: 0.05em; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); }
+
+        /* 選項 */
+        #choice-layer {
+            position: absolute; top: 25%; width: 100%;
+            display: flex; flex-direction: column; align-items: center; gap: 15px;
+            z-index: 200; opacity: 0; pointer-events: none; transition: opacity 0.4s;
+        }
+        #choice-layer.active { opacity: 1; pointer-events: auto; }
+
+        .choice-btn {
+            width: 80%; max-width: 500px; background: rgba(255,255,255,0.95);
+            color: #333; padding: 12px 25px; border-radius: 50px; text-align: left;
+            font-weight: bold; cursor: pointer; border: 3px solid transparent;
+            transition: 0.3s; box-shadow: 0 5px 20px rgba(0,0,0,0.4);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .choice-btn:hover { border-color: var(--primary-pink); color: #e91e63; transform: scale(1.02); }
+        .choice-hint { font-size: 0.85rem; color: #666; background: #eee; padding: 2px 8px; border-radius: 10px; font-weight: normal;}
+
+        /* 特效層 */
+        #fade-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: black; z-index: 1000; pointer-events: none;
+            opacity: 0; transition: opacity 0.8s;
+        }
+        #fade-overlay.active { opacity: 1; }
+        
+        /* 結局畫面樣式 - 電影海報風格 */
+        #ending-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 40%, rgba(0,0,0,0.9) 85%, rgba(0,0,0,1) 100%);
+            z-index: 2000;
+            display: flex; flex-direction: column; justify-content: flex-end;
+            align-items: center;
+            padding-bottom: 60px;
+            opacity: 0; pointer-events: none; transition: opacity 2s;
+        }
+        #ending-screen.active { opacity: 1; pointer-events: auto; }
+        
+        #ending-content {
+            text-align: center; width: 100%;
+            display: flex; flex-direction: column; align-items: center;
+            transform: translateY(30px); opacity: 0;
+            transition: all 1s 0.5s;
+        }
+        #ending-screen.active #ending-content { transform: translateY(0); opacity: 1; }
+
+        .ending-title {
+            font-size: 5rem; color: #fff; 
+            text-shadow: 0 0 10px rgba(0,0,0,0.8), 0 0 20px rgba(255, 105, 180, 0.8), 2px 2px 0px #000;
+            font-family: 'Zhi Mang Xing', cursive; margin-bottom: 10px; 
+            letter-spacing: 0.1em;
+        }
+        
+        /* 副標題 (類別) */
+        .ending-sub { 
+            font-size: 1.4rem; color: #ffb7c5; font-family: 'Noto Sans TC', sans-serif; 
+            margin-bottom: 20px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+            text-shadow: 1px 1px 2px rgba(0,0,0,1);
+        }
+
+        /* [新增] 結局劇情文本 */
+        .ending-story {
+            font-size: 1.2rem; color: #eee; font-family: 'Noto Sans TC', sans-serif;
+            margin-bottom: 40px; text-align: center; max-width: 700px; line-height: 1.8;
+            background: rgba(0,0,0,0.5); padding: 20px 30px; border-radius: 15px;
+            border: 1px solid rgba(255,255,255,0.1);
+            backdrop-filter: blur(2px);
+        }
+        
+        .restart-btn {
+            padding: 12px 60px; border: 1px solid rgba(255,255,255,0.5); color: #fff; 
+            background: rgba(255, 105, 180, 0.2); backdrop-filter: blur(4px);
+            font-size: 1.2rem; cursor: pointer; transition: 0.3s; border-radius: 50px; letter-spacing: 0.1em;
+        }
+        .restart-btn:hover { background: #fff; color: #e91e63; border-color: #fff; box-shadow: 0 0 25px rgba(255, 105, 180, 0.6); }
+
+        .emoji-char { font-size: 35vh; filter: drop-shadow(0 5px 15px rgba(0,0,0,0.4)); }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="fade-overlay"></div>
+    
+    <!-- 結局畫面結構 -->
+    <div id="ending-screen">
+        <div id="ending-content">
+            <div id="end-title" class="ending-title">True Ending</div>
+            <div id="end-sub" class="ending-sub">Description</div>
+            <div id="end-story" class="ending-story">這裡會顯示完整的結局劇情文本...</div>
+            <button class="restart-btn" onclick="location.reload()">重新開始</button>
+        </div>
+    </div>
+    
+    <div id="hud">
+        <div class="stat-badge" id="badge-money">💰 <span id="stat-money">0</span></div>
+        <div class="stat-badge" id="badge-love">💖 <span id="stat-love">0</span></div>
+        <div class="stat-badge talent" id="badge-talent">🎵 <span id="stat-talent">0</span></div>
+    </div>
+
+    <div id="sprite-layer">
+        <div class="sprite-slot"><div id="char-L" class="sprite-content"></div></div>
+        <div class="sprite-slot"><div id="char-C" class="sprite-content"></div></div>
+        <div class="sprite-slot"><div id="char-R" class="sprite-content"></div></div>
+    </div>
+
+    <div id="choice-layer"></div>
+
+    <div id="ui-layer">
+        <div id="message-box">
+            <div id="name-tag"></div>
+            <div id="text-content"></div>
+            <div class="absolute bottom-5 right-8 text-pink-300 animate-pulse">▼</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 遊戲狀態
+    let state = {
+        money: 0,
+        love: 0,
+        talent: 0, 
+        flags: {
+            original_song: false, 
+            met_scout: false, 
+            shrine_blessing: false 
+        },
+        route: "序章"
+    };
+
+    // 劇本數據
+    const script = {
+        // --- 序章 ---
+        "start": {
+            bg: "https://images.unsplash.com/photo-1528164344705-47542687000d?auto=format&fit=crop&w=1200",
+            text: "四月的東京。櫻花盛開的校園裡，佐藤櫻的高中最後一年開始了。",
+            next: "choice_intro"
+        },
+        "choice_intro": {
+            bg: "https://images.unsplash.com/photo-1528164344705-47542687000d?auto=format&fit=crop&w=1200", 
+            name: "佐藤 櫻",
+            char: { C: "🌸" },
+            text: "「今天放學後，該去哪裡好呢？」",
+            options: [
+                { text: "前往輕音部社辦 (校園線)", hint: "友情/戀愛", next: "club_start", update: { love: 0 } },
+                { text: "去便利店找打工 (打工線)", hint: "金錢/機遇", next: "job_start", update: { money: 1000 } },
+                { text: "直接去熱海旅行 (需 5000 円)", hint: "旅行/回憶", next: "travel_check", condition: () => state.money >= 5000 }
+            ]
+        },
+
+        // ==========================================
+        // 校園線 (School Route)
+        // ==========================================
+        "club_start": {
+            bg: "https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=1200", // 教室
+            text: "來到舊校舍的三樓，斑駁的陽光灑在走廊上，盡頭傳來吉他聲。",
+            next: "club_meet_rin"
+        },
+        "club_meet_rin": {
+            bg: "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&w=1200", // 音樂室
+            name: "凜",
+            char: { R: "🎸", C: "🌸" },
+            talking: "R",
+            text: "「櫻！妳遲到了！校慶的曲子還沒練好耶！」",
+            next: "club_choice_apology"
+        },
+        "club_choice_apology": {
+            name: "佐藤 櫻",
+            text: "面對生氣的部長凜，妳決定...",
+            options: [
+                { text: "誠懇道歉並馬上練習", hint: "好感+1 才華+1", next: "club_recruit_intro", update: { love: 1, talent: 1 } },
+                { text: "用限定版鯛魚燒賄賂她", hint: "好感+2", next: "club_bribe", update: { love: 2 } }
+            ]
+        },
+        "club_bribe": {
+            name: "凜",
+            char: { R: "😋", C: "🌸" },
+            talking: "R",
+            text: "「嗚...既然是限定口味，這次就原諒妳。不過下次不行了喔！」",
+            next: "club_recruit_intro"
+        },
+        "club_recruit_intro": {
+            name: "凜",
+            char: { R: "🎸", C: "🌸" },
+            talking: "R",
+            text: "「說正經的，我們的鼓手畢業了。如果不找到新鼓手，校慶表演就完蛋了。」",
+            next: "recruit_aoi"
+        },
+        "recruit_aoi": {
+            bg: "https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1200", // 走廊
+            text: "妳們在校園裡四處尋找，最後在走廊角落發現了一位拿著鼓棒袋的一年級生——小葵。",
+            next: "meet_aoi"
+        },
+        "meet_aoi": {
+            name: "小葵",
+            char: { L: "🥁", C: "🌸", R: "🎸" },
+            talking: "L",
+            text: "「學...學姐們好。請問找我有什麼事嗎？」",
+            next: "recruit_choice"
+        },
+        "recruit_choice": {
+            name: "佐藤 櫻",
+            text: "小葵看起來很害羞，要怎麼邀請她呢？",
+            options: [
+                { text: "熱情邀請：我們需要妳的力量！", hint: "好感+1 才華+1", next: "recruit_success", update: { love: 1, talent: 1 } },
+                { text: "溫柔勸誘：社辦有點心吃喔。", hint: "好感+0", next: "recruit_success" }
+            ]
+        },
+        "recruit_success": {
+            bg: "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1200", // 屋頂
+            name: "小葵",
+            char: { L: "✨", C: "🌸", R: "🎸" },
+            talking: "L",
+            text: "「如果...如果我能幫上忙的話...我願意加入！」",
+            next: "song_creation_intro"
+        },
+
+        // --- 創作環節 ---
+        "song_creation_intro": {
+            bg: "https://images.unsplash.com/photo-1511379938547-c1f69419868d?auto=format&fit=crop&w=1200", // 練習室
+            text: "樂團成員到齊了。練習幾天後，大家開始討論校慶要表演的曲目。",
+            next: "song_choice"
+        },
+        "song_choice": {
+            name: "凜",
+            char: { L: "🥁", C: "🌸", R: "🤔" },
+            talking: "R",
+            text: "「我們要翻唱經典歌曲，還是試著寫一首原創曲呢？」",
+            options: [
+                { text: "挑戰原創：寫一首屬於我們的歌！", hint: "才華大幅提升", next: "song_original_process", update: { talent: 3 } },
+                { text: "穩紮穩打：專注練習翻唱歌曲", hint: "好感提升", next: "song_cover_process", update: { love: 1 } }
+            ]
+        },
+        "song_original_process": {
+            bg: "https://images.unsplash.com/photo-1459749411177-0473ef485078?auto=format&fit=crop&w=1200", // 寫作
+            name: "佐藤 櫻",
+            char: { C: "✍️", R: "🎸" },
+            text: "大家熬夜寫出了《櫻色旋律》。雖然青澀，卻充滿了靈魂。",
+            action: () => { state.flags.original_song = true; },
+            next: "practice_accident_intro"
+        },
+        "song_cover_process": {
+            bg: "https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae?auto=format&fit=crop&w=1200", // 輕鬆
+            name: "小葵",
+            char: { L: "😊", C: "🌸" },
+            text: "大家選擇了最拿手的曲子，配合得天衣無縫。",
+            next: "practice_accident_intro"
+        },
+
+        // --- 危機發生 ---
+        "practice_accident_intro": {
+            bg: "https://images.unsplash.com/photo-1511379938547-c1f69419868d?auto=format&fit=crop&w=1200",
+            text: "就在練習進入佳境時，氣氛突然變得緊張起來。",
+            next: "practice_accident_boom"
+        },
+        "practice_accident_boom": {
+            bg: "https://images.unsplash.com/photo-1496337589254-7e19d01cec44?auto=format&fit=crop&w=1200", // 紅光
+            text: "突然，「滋滋——碰！！」一聲巨響，主音箱冒出了黑煙，紅色的警示燈瘋狂閃爍。",
+            shake: true,
+            next: "accident_dialogue"
+        },
+        "accident_dialogue": {
+            bg: "https://images.unsplash.com/photo-1511379938547-c1f69419868d?auto=format&fit=crop&w=1200", // 恢復
+            name: "凜",
+            char: { R: "😱", C: "😟", L: "😰" },
+            talking: "R",
+            text: "「騙人的吧！主音箱燒壞了！修理費至少要 3000 円...社費根本不夠啊！」",
+            next: "accident_choice"
+        },
+        "accident_choice": {
+            name: "佐藤 櫻",
+            text: "校慶迫在眉睫，必須解決錢的問題。妳選擇...",
+            options: [
+                { text: "找學生會長幫忙 (繼續校園線)", hint: "獲得海報任務", next: "council_route" },
+                { text: "去便利店打工賺錢 (轉入打工線)", hint: "開啟打工支線", next: "job_start" }
+            ]
+        },
+
+        // --- 學生會任務 (擴充) ---
+        "council_route": {
+            bg: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200", // 學生會室
+            name: "學生會長",
+            char: { R: "👓", C: "🌸" },
+            talking: "R",
+            text: "「借妳們備用音箱沒問題。作為交換，妳們要負責全校的校慶海報張貼與設計。」",
+            next: "council_task_choice"
+        },
+        "council_task_choice": {
+            bg: "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1200",
+            name: "佐藤 櫻",
+            text: "面對堆積如山的工作，妳要負責哪一部分？",
+            options: [
+                { text: "負責手繪海報插畫", hint: "才華+2 (發揮美術天分)", next: "council_task_art", update: { talent: 2 } },
+                { text: "協助凜搬運器材與張貼", hint: "好感+2 (親密接觸)", next: "council_task_manual", update: { love: 2 } }
+            ]
+        },
+        "council_task_art": {
+            text: "妳專注地繪製著宣傳海報，獨特的畫風受到了學生會長的稱讚，樂團的知名度也因此提升了。",
+            next: "campus_night_intro"
+        },
+        "council_task_manual": {
+            text: "「好重...」「我來幫妳吧。」在搬運器材的過程中，妳與凜的手不經意地觸碰在一起，兩人相視而笑。",
+            next: "campus_night_intro"
+        },
+        
+        // NEW: 深夜特訓 (校園線擴充)
+        "campus_night_intro": {
+            bg: "https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae?auto=format&fit=crop&w=1200", // 深夜教室
+            text: "海報工作結束後，距離校慶只剩最後一晚。妳們決定留在學校進行最後的秘密特訓。",
+            next: "campus_night_talk"
+        },
+        "campus_night_intro_job": {
+            bg: "https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae?auto=format&fit=crop&w=1200", 
+            text: "有了新的音箱，器材問題終於解決了。距離校慶只剩最後一晚，妳們決定留在學校進行最後的秘密特訓。",
+            next: "campus_night_talk"
+        },
+        
+        "campus_night_talk": {
+            name: "凜",
+            char: { R: "🎸", C: "🌸", L: "🥁" },
+            talking: "R",
+            // 使用 getter 動態文本
+            get text() {
+                return state.flags.original_song 
+                    ? "「《櫻色旋律》的歌詞...其實我有點沒自信。但如果是為了妳們，我會唱出來的。」"
+                    : "「翻唱這首經典曲目雖然安全，但要做出我們的風格很難。大家跟上我！」";
+            },
+            next: "campus_pre_concert"
+        },
+
+        "campus_pre_concert": {
+            bg: "https://images.unsplash.com/photo-1501386761578-eac5c94b800a?auto=format&fit=crop&w=1200", // 舞台前
+            name: "凜",
+            char: { R: "🎸", C: "🌸", L: "🥁" },
+            talking: "R",
+            text: "終於到了校慶當天。凜深吸了一口氣：「無論結果如何，這都是我們最棒的夏天。上吧！」",
+            next: "concert_performance"
+        },
+        "concert_performance": {
+            bg: "https://images.unsplash.com/photo-1429962714451-bb934ecdc4ec?auto=format&fit=crop&w=1200", // 演出現場
+            text: "聚光燈打在臉上，新的音箱發出了震撼的聲響。音樂與汗水交織在一起。",
+            next: "check_campus_ending"
+        },
+        
+        // 校園線結局
+        "check_campus_ending": {
+            logic: () => {
+                if (state.flags.original_song && state.talent >= 6) return "campus_legend_end";
+                if (state.love >= 4) return "campus_true_end";
+                return "campus_normal_end";
+            }
+        },
+        "campus_legend_end": {
+            // [更新] 演唱會結局
+            bg: "https://images.unsplash.com/photo-1540039155733-5bb30b53aa14?auto=format&fit=crop&w=1200", 
+            text: "原創曲《櫻色旋律》的演出震撼了全場，台下的歡呼聲久久不散。那一天，輕音部成為了傳說，而這段青春的旋律將永遠迴盪在校園中。",
+            special_effect: "Legendary Ending",
+            sub_text: "校園傳說",
+            next: "reset"
+        },
+        "campus_true_end": {
+            // [更新] 教室告白
+            bg: "https://images.unsplash.com/photo-1629824683677-44c06b24df41?auto=format&fit=crop&w=1200", 
+            name: "凜",
+            char: { R: "😳", C: "🌸" },
+            text: "在空無一人的後台，凜紅著臉遞給了妳第二顆鈕扣。「畢業之後...也能一直在一起嗎？」這是屬於妳們的，最青澀也最真摯的青春戀曲。",
+            special_effect: "True Ending - School",
+            sub_text: "青春戀曲",
+            next: "reset"
+        },
+        "campus_normal_end": {
+            // [更新] 派對
+            bg: "https://images.unsplash.com/photo-1530103862676-de3c9a59af38?auto=format&fit=crop&w=1200", 
+            text: "表演大成功！輕音部免除了廢部危機。雖然沒有發生什麼轟轟烈烈的大事，但大家一起努力的汗水，就是青春最棒的證明。大家開心地去慶功宴了！",
+            special_effect: "Normal Ending",
+            sub_text: "快樂的校園生活",
+            next: "reset"
+        },
+
+        // ==========================================
+        // 打工線 (Job Route) - 擴充
+        // ==========================================
+        "job_start": {
+            bg: "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200", // 便利店
+            name: "店長",
+            char: { R: "🏪", C: "🌸" },
+            talking: "R",
+            text: "「歡迎加入！只要努力工作，時薪是很優渥的喔。」",
+            next: "job_working"
+        },
+        "job_working": {
+            bg: "https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=1200", // 收銀
+            text: "妳在便利店辛勤工作...",
+            next: "job_event_check"
+        },
+        // --- 必定觸發神秘製作人 ---
+        "job_event_check": {
+            logic: () => {
+                // 修改：必定觸發神秘製作人事件
+                return "job_scout_event"; 
+            }
+        },
+        
+        // 星探事件
+        "job_scout_event": {
+            bg: "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?auto=format&fit=crop&w=1200", 
+            name: "神秘女子",
+            char: { R: "🕶️", C: "🌸" },
+            talking: "R",
+            text: "一輛黑色的高級轎車停在店門口。下來一位戴著墨鏡、氣場強大的女子。「小妹妹，這附近哪裡有賣高級一點的咖啡？」",
+            next: "job_scout_dialogue"
+        },
+        "job_scout_dialogue": {
+            bg: "https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=1200", // 回到店內
+            name: "神秘女子",
+            text: "「算了，便利店的也可以。啊...糟糕，錢包忘在車上了。這 500 円能幫我墊一下嗎？」",
+            options: [
+                { text: "幫她付錢 (消耗 500 円)", hint: "獲得名片/機遇", next: "job_scout_accept", condition: () => state.money >= 500 },
+                { text: "委婉拒絕", hint: "繼續普通打工", next: "job_done" }
+            ]
+        },
+        "job_scout_accept": {
+            name: "製作人",
+            char: { R: "✨", C: "🌸" },
+            text: "她摘下墨鏡，露出自信的微笑。「謝啦！我是星光娛樂的製作人。妳的聲音很有特色，這張名片收好，有空來試音。」",
+            action: () => { 
+                state.money -= 500; 
+                state.flags.met_scout = true; 
+                state.talent += 2; 
+                updateHUD('money');
+            },
+            next: "job_done"
+        },
+
+        "job_done": {
+            bg: "https://images.unsplash.com/photo-1569336415962-a4bd9f69cd83?auto=format&fit=crop&w=1200", // 深夜
+            name: "佐藤 櫻",
+            char: { C: "💰" },
+            text: "「呼...工作結束了！領到了薪水 3000 円！」",
+            update: { money: 3000 },
+            next: "job_spend_choice"
+        },
+        
+        // 打工後的消費選擇
+        "job_spend_choice": {
+            name: "佐藤 櫻",
+            text: "手裡有了錢，要不要在回家的路上買點什麼？",
+            options: [
+                { text: "去書店買樂理書", hint: "消耗 500 / 才華+2", next: "job_buy_book", condition: () => state.money >= 500 },
+                { text: "買限定草莓蛋糕", hint: "消耗 500 / 好感+1", next: "job_buy_cake", condition: () => state.money >= 500 },
+                { text: "趕快回家存錢", hint: "無變化", next: "job_choice_after" }
+            ]
+        },
+        "job_buy_book": {
+            // [更新] 書店圖：修復為穩定的圖書館內部圖
+            bg: "https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&w=1200", 
+            text: "妳在深夜的書店裡讀完了那本樂理書。感覺對音樂的理解更深了一層。",
+            update: { money: -500, talent: 2 },
+            next: "job_choice_after"
+        },
+        "job_buy_cake": {
+            // [更新] 草莓蛋糕特寫圖
+            bg: "https://images.unsplash.com/photo-1565958011703-44f9829ba187?auto=format&fit=crop&w=1200", 
+            text: "甜食能治癒一切疲勞！買到了限定的草莓蛋糕，想著明天帶去社辦分給凜吃，心情變好了。",
+            update: { money: -500, love: 1 },
+            next: "job_choice_after"
+        },
+
+        "job_choice_after": {
+            bg: "https://images.unsplash.com/photo-1569336415962-a4bd9f69cd83?auto=format&fit=crop&w=1200", // 街道
+            name: "佐藤 櫻",
+            text: "接下來的計畫是？",
+            options: [
+                { text: "買音箱回去社團 (需 3000 円)", hint: "回歸校園線", next: "return_to_club", condition: () => state.money >= 3000 },
+                { text: "繼續存錢去旅行 (前往旅行線)", hint: "目標熱海", next: "continue_job_for_travel" },
+                { text: "去星光娛樂試音 (隱藏結局)", hint: "需名片+才華", next: "debut_pre_audition", condition: () => state.flags.met_scout },
+                { text: "錢不夠...再打工一天", hint: "賺取 1000 円", next: "job_start", condition: () => state.money < 3000 && !state.flags.met_scout }
+            ]
+        },
+        // --- 試音實戰 ---
+        "debut_pre_audition": {
+            bg: "https://images.unsplash.com/photo-1481026469463-66327c86e544?auto=format&fit=crop&w=1200", // 錄音室外觀
+            name: "佐藤 櫻",
+            char: { C: "💓" },
+            text: "站在星光娛樂的大樓前，心跳加速。這一步跨出去，人生可能就會改變。握緊口袋裡的名片，深吸一口氣。",
+            next: "debut_audition"
+        },
+        "debut_audition": {
+            bg: "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&w=1200", 
+            name: "評審",
+            char: { R: "🎤", C: "😓" },
+            text: "妳來到了錄音室。聚光燈下，幾位嚴肅的評審看著妳。「開始吧，請展現妳的特色。」",
+            next: "debut_strategy"
+        },
+        "debut_strategy": {
+            name: "佐藤 櫻",
+            text: "這是一生一次的機會，該採取什麼策略？",
+            options: [
+                { text: "展現高超技巧的轉音", hint: "需才華 >= 5", next: "debut_check_skill" },
+                { text: "投入全部情感的演唱", hint: "需才華 >= 3", next: "debut_check_emotion" }
+            ]
+        },
+        "debut_check_skill": {
+            logic: () => state.talent >= 5 ? "debut_success" : "debut_fail"
+        },
+        "debut_check_emotion": {
+            logic: () => state.talent >= 3 ? "debut_success" : "debut_fail"
+        },
+        "debut_success": {
+            // [更新] 出道
+            bg: "https://images.unsplash.com/photo-1516280440614-6697288d5d38?auto=format&fit=crop&w=1200", 
+            name: "製作人",
+            char: { R: "🤩", C: "🎤" },
+            text: "「太棒了！妳就是我們在找的原石！」製作人興奮地握住妳的手。通過了試鏡，妳即將以個人歌手身分出道，站在聚光燈下，迎接閃耀的未來！",
+            special_effect: "Idol Debut Ending",
+            sub_text: "明日之星",
+            next: "reset"
+        },
+        "debut_fail": {
+            text: "「雖然很有潛力，但還差了一點點...」試音失敗了，只能回去繼續打工。",
+            next: "continue_job_for_travel"
+        },
+
+        "return_to_club": {
+            bg: "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&w=1200",
+            text: "妳帶著新買的音箱回到社辦，凜感動得差點哭出來。",
+            update: { money: -3000 },
+            next: "campus_night_intro_job"
+        },
+        "continue_job_for_travel": {
+            bg: "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200",
+            text: "妳決定再多打幾天工，目標是那遙遠的熱海海岸。",
+            update: { money: 2000 },
+            next: "travel_check"
+        },
+
+        // ==========================================
+        // 旅行線 (Travel Route)
+        // ==========================================
+        "travel_check": {
+            logic: () => {
+                if (state.money >= 5000) return "travel_start_scene";
+                return "money_not_enough";
+            }
+        },
+        "money_not_enough": {
+            name: "佐藤 櫻",
+            char: { C: "😰" },
+            text: "「錢還不夠買車票呢...只能先去打工了。」",
+            next: "job_start"
+        },
+        "travel_start_scene": {
+            bg: "https://images.unsplash.com/photo-1535579710123-3c0f261c474e?auto=format&fit=crop&w=1200", // 電車
+            text: "存夠了旅費，妳和輕音部的大家一起搭上了前往熱海的電車，窗外是湛藍的相模灣。",
+            next: "travel_beach_day"
+        },
+        "travel_beach_day": {
+            bg: "https://images.unsplash.com/photo-1590523741831-ab7e8b8f9c7f?auto=format&fit=crop&w=1200", // 海灘
+            text: "抵達熱海陽光海灘！大家在沙灘上奔跑，享受著難得的假期。",
+            next: "travel_activity_choice"
+        },
+        "travel_activity_choice": {
+            name: "佐藤 櫻",
+            text: "離晚上的煙火還有一段時間，要去哪裡逛逛？",
+            options: [
+                { text: "去商店街吃溫泉饅頭", hint: "輕鬆休閒", next: "travel_market" },
+                { text: "去「來宮神社」求籤", hint: "提升運勢", next: "travel_shrine" }
+            ]
+        },
+        "travel_market": {
+            // [修正] 熱海商店街圖：夜市 (絕對穩定)
+            bg: "https://images.unsplash.com/photo-1558231267-33299723328e?auto=format&fit=crop&w=1200", 
+            name: "小葵",
+            char: { L: "😋", C: "🌸", R: "🍡" },
+            text: "熱騰騰的溫泉饅頭太好吃了！大家在商店街度過了悠閒的午後。",
+            next: "travel_dinner_choice"
+        },
+        "travel_shrine": {
+            // [修正] 神社圖：經典伏見稻荷 (絕對穩定)
+            bg: "https://images.unsplash.com/photo-1478436127897-769e1b3f0f36?auto=format&fit=crop&w=1200", 
+            name: "凜",
+            char: { R: "🙏", C: "🌸" },
+            text: "在巨大的楠木下，妳和凜一起許下了願望。這裡有個求籤筒，要試試看嗎？",
+            options: [
+                { text: "抽一支籤！", hint: "隨機運勢", next: "travel_omikuji" }
+            ]
+        },
+        "travel_omikuji": {
+            logic: () => {
+                const rand = Math.random();
+                if (rand > 0.7) return "omikuji_lucky";
+                return "omikuji_normal";
+            }
+        },
+        "omikuji_lucky": {
+            name: "籤詩",
+            char: { C: "🈴" },
+            text: "【大吉】\n「等待的人會到來，戀情將會開花結果。」\n妳和凜抽到了同樣的籤！",
+            action: () => { state.flags.shrine_blessing = true; },
+            update: { love: 3 }, 
+            next: "travel_dinner_choice"
+        },
+        "omikuji_normal": {
+            name: "籤詩",
+            char: { C: "⭕" },
+            text: "【吉】\n「保持平常心，好運自然來。」\n這是一個不錯的兆頭。",
+            update: { love: 1 },
+            next: "travel_dinner_choice"
+        },
+
+        "travel_dinner_choice": {
+            bg: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200", // 餐廳外
+            name: "佐藤 櫻",
+            text: "肚子餓了...今晚要吃什麼慶祝呢？(看錢包)",
+            options: [
+                { text: "豪華海鮮懷石料理", hint: "消耗 3000 / 好感+2", next: "travel_dinner_fancy", condition: () => state.money >= 3000 },
+                { text: "熱海拉麵屋", hint: "消耗 800 / 好感+1", next: "travel_dinner_ramen", condition: () => state.money >= 800 }
+            ]
+        },
+        "travel_dinner_fancy": {
+            bg: "https://images.unsplash.com/photo-1553621042-f6e147245754?auto=format&fit=crop&w=1200", // 豪華料理
+            name: "凜",
+            char: { R: "✨", C: "🌸", L: "😋" },
+            text: "「哇！這螃蟹太好吃了！」豪華的晚餐讓氣氛達到了最高點。",
+            update: { money: -3000, love: 2 },
+            next: "travel_fireworks"
+        },
+        "travel_dinner_ramen": {
+            bg: "https://images.unsplash.com/photo-1569050467447-ce54b3bbc37d?auto=format&fit=crop&w=1200", // 拉麵
+            name: "小葵",
+            char: { L: "🍜", C: "🌸" },
+            text: "雖然只是簡單的拉麵，但大家擠在小小的店裡，感覺特別溫馨。",
+            update: { money: -800, love: 1 },
+            next: "travel_fireworks"
+        },
+
+        "travel_fireworks": {
+            bg: "https://images.unsplash.com/photo-1498931299472-f7a63a5a1cfa?auto=format&fit=crop&w=1200", // 煙火
+            text: "夜晚，熱海名物「海上煙火」照亮了夜空。凜獨自一人站在欄杆邊。",
+            next: "travel_choice"
+        },
+        "travel_choice": {
+            name: "佐藤 櫻",
+            text: "這是最後的機會了...",
+            options: [
+                { text: "走過去向她搭話 (好感 +2)", next: "check_travel_ending", update: { love: 2 } },
+                { text: "靜靜地看著煙火", next: "travel_normal_end" }
+            ]
+        },
+        "check_travel_ending": {
+            logic: () => {
+                if (state.love >= 4) return "travel_true_end";
+                return "travel_normal_end";
+            }
+        },
+        "travel_true_end": {
+            bg: "https://images.unsplash.com/photo-1467810563316-b5476525c0f9?auto=format&fit=crop&w=1200", // 浪漫
+            name: "凜",
+            char: { R: "😳", C: "🌸" },
+            talking: "R",
+            text: "「那個...櫻。其實這首新歌的歌詞，我是想著妳寫的...」",
+            next: "travel_kiss"
+        },
+        "travel_kiss": {
+            bg: "https://images.unsplash.com/photo-1467810563316-b5476525c0f9?auto=format&fit=crop&w=1200",
+            get text() {
+                return (state.flags.shrine_blessing ? "或許是神明的祝福吧，" : "") + "煙火綻放的瞬間，兩人的影子重疊在了一起。在這個夏夜，妳們確認了彼此的心意。";
+            },
+            special_effect: "True Ending - Travel",
+            sub_text: "煙火下的誓言",
+            next: "reset"
+        },
+        "travel_normal_end": {
+            bg: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200", // 平靜海
+            text: "這是個美好的夏天回憶。雖然沒有發生什麼特別的事，但海風、沙灘與大家的笑聲，將永遠留在心中。難忘的夏日旅行畫下了句點。",
+            special_effect: "Normal Ending - Travel",
+            sub_text: "難忘的夏日旅行",
+            next: "reset"
+        },
+
+        // --- 重置 ---
+        "reset": {
+            text: " ", 
+            action: () => {},
+            next: "start"
+        }
+    };
+
+    // 引擎邏輯 (保持穩定)
+    let currentId = "start";
+    let isTyping = false;
+    let typingTimer = null;
+    
+    const els = {
+        container: document.getElementById('game-container'),
+        fade: document.getElementById('fade-overlay'),
+        text: document.getElementById('text-content'),
+        name: document.getElementById('name-tag'),
+        msgBox: document.getElementById('message-box'),
+        choices: document.getElementById('choice-layer'),
+        money: document.getElementById('stat-money'),
+        love: document.getElementById('stat-love'),
+        talent: document.getElementById('stat-talent'),
+        endingScreen: document.getElementById('ending-screen'),
+        endTitle: document.getElementById('end-title'),
+        endSub: document.getElementById('end-sub'),
+        endStory: document.getElementById('end-story'),
+        chars: { L: document.getElementById('char-L'), C: document.getElementById('char-C'), R: document.getElementById('char-R') }
+    };
+
+    function updateHUD(changedType) {
+        els.money.innerText = state.money;
+        els.love.innerText = state.love;
+        els.talent.innerText = state.talent;
+        if (changedType) {
+            const badge = document.getElementById(`badge-${changedType}`);
+            if(badge) {
+                badge.classList.remove('pulse');
+                void badge.offsetWidth;
+                badge.classList.add('pulse');
+            }
+        }
+    }
+
+    async function playScene(id) {
+        if (id === "reset") {
+             // 結束畫面不需要執行常規邏輯，等待用戶點擊重來
+             return;
+        }
+
+        if (script[id].logic) {
+            playScene(script[id].logic());
+            return;
+        }
+
+        if (script[id].action) script[id].action();
+
+        if (script[id].update) {
+            if (script[id].update.money) { state.money += script[id].update.money; updateHUD('money'); }
+            if (script[id].update.love) { state.love += script[id].update.love; updateHUD('love'); }
+            if (script[id].update.talent) { state.talent += script[id].update.talent; updateHUD('talent'); }
+        }
+
+        if (script[id].special_effect) {
+            // 進入結局時隱藏 HUD 和對話框，只顯示結局全景
+            document.getElementById('hud').style.opacity = '0';
+            document.getElementById('ui-layer').style.opacity = '0';
+            document.getElementById('sprite-layer').style.opacity = '0'; // 隱藏立繪
+            
+            els.endTitle.innerText = script[id].special_effect;
+            els.endSub.innerText = script[id].sub_text || "";
+            // [新增] 顯示結局劇情文本
+            els.endStory.innerText = script[id].text || "";
+            
+            els.endTitle.style.color = script[id].special_effect.includes("True") || script[id].special_effect.includes("Legendary") || script[id].special_effect.includes("Idol") ? "#ffb7c5" : "#fff";
+            els.endingScreen.classList.add('active');
+        } else {
+            // 非結局時恢復顯示
+            document.getElementById('hud').style.opacity = '1';
+            document.getElementById('ui-layer').style.opacity = '1';
+            document.getElementById('sprite-layer').style.opacity = '1';
+            els.endingScreen.classList.remove('active');
+        }
+
+        if (script[id].shake) {
+            els.msgBox.classList.add('shake');
+            setTimeout(() => els.msgBox.classList.remove('shake'), 500);
+        }
+
+        const scene = script[id];
+        const nextBg = scene.bg;
+        const currentBgStyle = els.container.style.backgroundImage;
+        const currentBgUrl = currentBgStyle ? currentBgStyle.replace(/url\(['"]?(.*?)['"]?\)/i, '$1') : "";
+
+        if (nextBg && nextBg !== currentBgUrl) {
+            // 背景切換動畫
+            els.fade.classList.add('active');
+            await new Promise(r => setTimeout(r, 600));
+            els.container.style.backgroundImage = `url(${nextBg})`;
+            els.fade.classList.remove('active');
+        } else if (!currentBgStyle && nextBg) {
+             els.container.style.backgroundImage = `url(${nextBg})`;
+        }
+
+        currentId = id;
+        
+        els.choices.classList.remove('active');
+        els.choices.innerHTML = "";
+        
+        if (scene.name) {
+            els.name.innerText = scene.name;
+            els.name.style.display = "block";
+        } else {
+            els.name.style.display = "none";
+        }
+
+        updateSprites(scene);
+        startTyping(scene.text, () => {
+            if (scene.options) showChoices(scene.options);
+        });
+    }
+
+    function updateSprites(scene) {
+        const config = scene.char || {};
+        Object.keys(els.chars).forEach(key => {
+            const el = els.chars[key];
+            if (config[key]) {
+                el.innerHTML = `<span class="emoji-char">${config[key]}</span>`;
+                el.classList.add('active');
+                if (scene.talking === key) el.classList.add('talking');
+                else el.classList.remove('talking');
+            } else {
+                el.classList.remove('active', 'talking');
+            }
+        });
+    }
+
+    function startTyping(text, callback) {
+        clearInterval(typingTimer);
+        isTyping = true;
+        els.text.innerText = "";
+        
+        const content = text || "";
+        
+        if (content.length === 0) {
+            finishTyping(content, callback);
+            return;
+        }
+
+        let i = 0;
+        typingTimer = setInterval(() => {
+            if (i < content.length) {
+                els.text.innerText += content.charAt(i);
+                i++;
+            } else {
+                finishTyping(content, callback);
+            }
+        }, 30);
+    }
+
+    function finishTyping(fullText, callback) {
+        clearInterval(typingTimer);
+        els.text.innerText = fullText;
+        isTyping = false;
+        if (callback) callback();
+    }
+
+    function showChoices(options) {
+        els.choices.innerHTML = "";
+        options.forEach(opt => {
+            if (opt.condition && !opt.condition()) return;
+
+            const div = document.createElement('div');
+            div.className = "choice-btn";
+            div.innerHTML = `<span>${opt.text}</span>` + (opt.hint ? `<span class="choice-hint">${opt.hint}</span>` : "");
+            
+            div.onclick = (e) => {
+                e.stopPropagation();
+                if (opt.update) {
+                    if (opt.update.money) { state.money += opt.update.money; updateHUD('money'); }
+                    if (opt.update.love) { state.love += opt.update.love; updateHUD('love'); }
+                    if (opt.update.talent) { state.talent += opt.update.talent; updateHUD('talent'); }
+                }
+                playScene(opt.next);
+            };
+            els.choices.appendChild(div);
+        });
+        els.choices.classList.add('active');
+    }
+
+    els.msgBox.onclick = () => {
+        if (isTyping) {
+            finishTyping(script[currentId].text || "", () => {
+                if (script[currentId].options) showChoices(script[currentId].options);
+            });
+            return;
+        }
+        if (!script[currentId].options && script[currentId].next) {
+            playScene(script[currentId].next);
+        }
+    };
+
+    window.onload = () => playScene("start");
+</script>
+</body>
+</html>
